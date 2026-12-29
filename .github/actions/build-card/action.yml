@@ -1,21 +1,51 @@
-name: ci
+name: Build status card
+description: Builds a small status card website
 
-on:
-  push:
-  pull_request:
+inputs:
+  name:
+    description: Name to display on the status card
+    required: true
+  message:
+    description: Status message to display
+    required: false
+    default: Built by a GitHub Action
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Get my code
-        uses: actions/checkout@v7
-
-      - name: Run my checks
-        run: bash tests/check.sh
-
-      - name: Try my own action
-        uses: ./.github/actions/build-card
-        with:
-          name: enoghasejeremiah
+runs:
+  using: composite
+  steps:
+    - name: Create status card
+      shell: bash
+      env:
+        CARD_NAME: ${{ inputs.name }}
+        CARD_MESSAGE: ${{ inputs.message }}
+      run: |
+        mkdir -p site
+        node <<'EOF'
+        const fs = require("node:fs");
+        const name = process.env.CARD_NAME || "Status";
+        const message = process.env.CARD_MESSAGE || "Built by a GitHub Action";
+        const escapeHtml = (value) =>
+          value.replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;");
+        fs.writeFileSync(
+          "site/index.html",
+          `<!doctype html>
+         <html lang="en">
+           <head>
+             <meta charset="utf-8">
+             <meta name="viewport" content="width=device-width, initial-scale=1">
+             <title>${escapeHtml(name)} status</title>
+           </head>
+           <body>
+             <main>
+               <h1>${escapeHtml(name)}</h1>
+               <p>${escapeHtml(message)}</p>
+             </main>
+           </body>
+         </html>
+         `
+        );
+        EOF
 
